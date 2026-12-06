@@ -57,7 +57,7 @@ jobs:
       # Actions are pinned by full commit id: a moving tag can change the code
       # that sees the token without a commit here. The comment names
       # what the tag resolved to when pinned.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -123,7 +123,7 @@ jobs:
       # false keeps it out of .git/config, which the build container and every
       # component's CMake can read. This is the path whenever the repository
       # has no ESPM_DEPLOY_KEY secret.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.HAS_ESPM_DEPLOY_KEY != 'true'
         with:
           submodules: recursive
@@ -135,7 +135,7 @@ jobs:
       # checkout's ssh-key: that key would fetch this repository too, which a
       # deploy key of ESPM does not open. So: this repository with the token,
       # then the submodule over SSH.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.HAS_ESPM_DEPLOY_KEY == 'true'
         with:
           submodules: false
@@ -259,7 +259,7 @@ jobs:
     steps:
       # No submodule and no ORG_UPDATE_TOKEN: this job reads the gitlink of
       # components/espm, the scripts and the template, nothing else.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
