@@ -1,0 +1,38 @@
+# RISC-V module-aware panic isolation for Espilon
+#
+# ESP-IDF exposes no per-cause exception hook on RISC-V (unlike Xtensa's
+# xt_set_exception_handler()), and the single entry point
+# (xt_unhandled_exception, in esp_system/port/panic_handler.c) is not weak/
+# overridable - it's shared with the task watchdog and FreeRTOS's own
+# fatal-error path. The only way to intercept a genuine module fault before
+# it triggers a full device restart is to redirect this one assembly-level
+# alias to our own handler (espm_riscv_exception_entry, in
+# components/espm/src/espm_panic.c), which falls through to the real
+# xt_unhandled_exception() for anything that isn't a clean module fault -
+# system/kernel panics behave exactly as before.
+#
+# Apply from the ESP-IDF root after every fresh install/upgrade:
+#   cd $IDF_PATH && patch -p1 --forward < <path-to>/riscv-vectors-espm-panic.patch
+#
+# The Espilon-Firmware build fails loudly (see the top-level CMakeLists.txt) if this
+# is missing on a RISC-V target build, rather than silently shipping a
+# firmware without module isolation.
+#
+# WARNING: this patches the shared ESP-IDF install at $IDF_PATH, not
+# anything inside this repo. If you build OTHER RISC-V ESP-IDF projects
+# against the same $IDF_PATH, this patch breaks them at link time -
+# panic_from_exception now points at espm_riscv_exception_entry, a symbol
+# that only exists in Espilon-Firmware (components/espm/src/espm_panic.c).
+# If you have other RISC-V projects, use a dedicated $IDF_PATH for
+# Espilon-Firmware instead of your default/shared install.
+--- a/components/riscv/vectors.S
++++ b/components/riscv/vectors.S
+@@ -16,7 +16,7 @@
+     .equ SAVE_REGS, 32
+     .equ CONTEXT_SIZE, (SAVE_REGS * 4)
+     .equ EXC_ILLEGAL_INSTRUCTION, 0x2
+-    .equ panic_from_exception, xt_unhandled_exception
++    .equ panic_from_exception, espm_riscv_exception_entry
+     .equ panic_from_isr, panicHandler
+
+ #if ( SOC_CPU_COPROC_NUM > 0 )

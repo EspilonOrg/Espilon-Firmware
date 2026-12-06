@@ -1,0 +1,19 @@
+# =============================
+# Command (c3po management protocol → ESP)
+# =============================
+
+c3po.Command.device_id     max_size:64
+c3po.Command.command_name  max_size:32
+c3po.Command.argv          max_count:8
+c3po.Command.argv          max_size:256
+c3po.Command.request_id    max_size:64
+c3po.Command.binary_data   max_size:1024
+
+# =============================
+# AgentMessage (ESP → c3po management protocol)
+# =============================
+
+c3po.AgentMessage.device_id   max_size:64
+c3po.AgentMessage.source      max_size:32
+c3po.AgentMessage.request_id  max_size:64
+c3po.AgentMessage.payload     max_size:256

@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# ESP32-S3 revision v0.2 - WiFi only, NO BLE
+#
+# ESP32-S3 v0.2 has a ROM-level BT controller bug: esp_bt_controller_enable()
+# triggers an async crash in the BT ROM task regardless of heap/PSRAM config.
+# This is an Espressif silicon errata with no software workaround.
+# Fixed in v0.3+ silicon.
+#
+# Use configs/esp32s3 for v0.3+ devices which have full BLE support.
+
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_BT_ENABLED=n
+CONFIG_LWIP_IPV4_NAPT_PORTMAP=y
+
+# USB Serial/JTAG
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+
+# TinyUSB classes used by components/espm_usb, same values as configs/esp32s3
+# and configs/esp32s3-noble. espm_usb is built on every S3 and its CMakeLists
+# forces CFG_TUD_MSC=1, so without these the S3 v0.2 image does not build:
+# - MSC_BUFSIZE only exists when MSC_ENABLED=y (Kconfig "depends on"), and
+#   esp_tinyusb's tusb_config.h reads it: "CONFIG_TINYUSB_MSC_BUFSIZE
+#   undeclared" when compiling espm_usb.c. Setting BUFSIZE alone is dropped.
+# - HID_COUNT defaults to 0, which compiles TinyUSB's HID class driver out:
+#   "undefined reference to tud_hid_n_report" at link (usb_hid_send_impl).
+CONFIG_TINYUSB_MSC_ENABLED=y
+CONFIG_TINYUSB_MSC_BUFSIZE=512
+CONFIG_TINYUSB_HID_COUNT=1
+
+# Deliberately NOT copied from the S3 siblings:
+# - ESPTOOLPY_FLASHSIZE_16MB: stays at base's 4MB. partitions.csv ends at
+#   0x3E0000, a 4MB header boots on any module with 4MB or more, and a 16MB
+#   header on a smaller flash fails the flash size check at boot.
+# - SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY: no EXT_RAM_BSS_ATTR user in the tree;
+#   the MSC backing is heap_caps_malloc(MALLOC_CAP_SPIRAM), so it changes nothing.
+
+# PSRAM: 8MB OPI PSRAM, SPIRAM_USE_MALLOC for correct heap layout.
+# There is no Kconfig flag to make the PSRAM heap executable on IDF 5.3.x:
+# ESPM allocates module code with MALLOC_CAP_SPIRAM and runs it through the
+# instruction-bus alias (data 0x3C... + 0x06000000) after a cache flush.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_USE_MALLOC=y
+CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=65536
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=16384

@@ -1,0 +1,210 @@
+# SPDX-License-Identifier: GPL-3.0-only
+menu "Espilon Firmware Configuration"
+
+################################################
+# Device
+################################################
+config DEVICE_ID
+    string "Device ID"
+    default ""
+    help
+        Unique device identifier sent to the C2 server.
+        Set by Copland at provisioning time.
+
+################################################
+# Core Network
+################################################
+menu "Network"
+
+choice NETWORK_MODE
+    prompt "Connection Mode"
+    default NETWORK_WIFI
+
+config NETWORK_WIFI
+    bool "WiFi"
+
+config NETWORK_GPRS
+    bool "GPRS (EXPERIMENTAL)"
+    help
+        (EXPERIMENTAL) Cellular transport through a SIM800-class modem
+        (esp_modem + PPP). Off by default, and no release image turns it on:
+        only the board overlays in configs/boards/ select it, and the release
+        matrix of scripts/build_release.sh composes none of them.
+
+endchoice
+
+menu "WiFi Settings"
+    depends on NETWORK_WIFI
+
+config WIFI_SSID
+    string "WiFi SSID"
+    default ""
+
+config WIFI_PASS
+    string "WiFi Password"
+    default ""
+
+config ESPILON_RAW_80211_TX
+    bool "Allow raw 802.11 management frames (deauth/disassoc) to be transmitted"
+    default y
+    help
+        The Espressif WiFi library refuses esp_wifi_80211_tx for management
+        subtypes it does not itself originate - deauth (12) and disassoc (10)
+        among them - by way of an internal ieee80211_raw_frame_sanity_check
+        that returns nonzero for such frames. With this enabled the firmware
+        provides its own sanity check that accepts every frame, and the build
+        weakens the library's copy so ours wins the link.
+
+        This is what lets a red-team module actually put a deauth on the air
+        instead of having every frame silently dropped by the radio. Turn it
+        off for a build that must not be able to transmit these frames.
+
+        Requires scripts/patch_wifi_blob.sh to have weakened the symbol in the
+        WiFi blob first; build_release.sh runs it. Without the weakening the
+        link fails with a duplicate definition, which is the intended failure -
+        it refuses to build rather than silently produce a firmware that cannot
+        do what this option promises.
+
+endmenu
+
+menu "GPRS Settings (EXPERIMENTAL)"
+    depends on NETWORK_GPRS
+
+config GPRS_APN
+    string "APN"
+    default ""
+
+config GPRS_TXD_PIN
+    int "UART TX GPIO"
+    default 27
+
+config GPRS_RXD_PIN
+    int "UART RX GPIO"
+    default 26
+
+config GPRS_PWR_KEY
+    int "Modem PWRKEY GPIO"
+    default 4
+
+config GPRS_PWR_EN
+    int "Modem Power Enable GPIO"
+    default 23
+
+config GPRS_RESET_PIN
+    int "Modem Reset GPIO"
+    default 5
+
+endmenu
+
+endmenu
+
+################################################
+# Server
+################################################
+menu "Server"
+
+config SERVER_IP
+    string "Server IP"
+    default ""
+
+config SERVER_PORT
+    int "Server Port"
+    default 2626
+    range 1 65535
+
+endmenu
+
+################################################
+# Modules
+################################################
+menu "Modules"
+
+config MOD_ENABLE
+    bool "Module loader - Volatile IRAM loader (C2 → espm)"
+    default y
+    help
+        Enable the mod_chunk/mod_load/mod_stop/mod_list/mod_purge
+        commands. Requires the espm component.
+
+endmenu
+
+################################################
+# Security
+################################################
+menu "Security"
+
+config ESPILON_OTA_ALLOW_HTTP
+    bool "Allow OTA over plain HTTP (insecure)"
+    default n
+    help
+        Allow firmware downloads over HTTP in addition to HTTPS.
+        WARNING: No TLS verification, use only on trusted networks.
+
+config CRYPTO_FCTRY_NS
+    string "Factory NVS namespace for crypto"
+    default "crypto"
+    help
+        NVS namespace in the factory partition where the master key is stored.
+
+config CRYPTO_FCTRY_KEY
+    string "Factory NVS key name for master key"
+    default "master_key"
+    help
+        NVS key name for the 32-byte master key blob in the factory partition.
+
+config C2_VERIFY_SERVER
+    bool "Verify C2 server identity on connect"
+    default y
+    help
+        Performs a challenge-response handshake after TCP connect
+        to verify the server possesses the shared encryption key.
+        Protects against MITM attacks without requiring TLS.
+        Required for both WiFi and GPRS/cellular connections.
+
+config ESPILON_PROTO_ALLOW_V1
+    bool "Accept a v1 (pre-counter) server on handshake fallback"
+    depends on C2_VERIFY_SERVER
+    default n
+    help
+        A v2 device always advertises v2 in its identification (the "E2"
+        trailer). When the ACK is not a v2 ACK and this is set, the device
+        retries the v1 ACK (static per-device key) and runs a v1 session.
+        The fallback cannot be forced without the device key: only a peer
+        holding it can produce a v1 ACK. But whoever can redirect the device's
+        TCP connection (DNS, a rogue AP, on-path routing) can relay it to any
+        reachable v1 server that holds the key, and the session is then v1: no
+        replay protection (a captured server frame is accepted again), a single
+        key for both directions (and for module crypto), no module tunnel.
+        Setting it reopens all of that.
+
+        Default n: no v1 server remains in service, and the C3PO server
+        refuses v1 by default (--min-proto 2), so the fallback only serves an
+        attacker. With n the device has no v1 handshake at all: a v1 ACK fails
+        verification and the connection is closed.
+
+        OTA: a new image is marked valid only after a handshake succeeds;
+        until then its rollback stays armed. An image built with n cannot
+        complete a handshake with a v1 server, so on a board whose server is
+        still v1 it keeps running offline: the board does not restart by
+        itself after a failed handshake, and it retries forever. The
+        bootloader goes back to the previous image only at the next reset
+        (power loss, crash, watchdog). Set y only for such a board, and only
+        until its server enforces v2.
+
+endmenu
+
+################################################
+# Logging
+################################################
+menu "Logging"
+
+config ESPILON_LOG_C2_VERBOSE
+    bool "Verbose C2 command logs"
+    default n
+    help
+        If enabled, print the full C2 command block
+        (name, argc, request id, args).
+
+endmenu
+
+endmenu

@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# ESP32 (Xtensa LX6, dual-core) - WiFi only, no BLE
+# BLE is not available on ESP32 classic due to IRAM constraints.
+# Use ESP32-C6 or ESP32-S3 for BLE support.
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+CONFIG_LWIP_IPV4_NAPT_PORTMAP=y
+CONFIG_BT_ENABLED=n

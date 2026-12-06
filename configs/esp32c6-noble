@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# ESP32-C6 (RISC-V 32-bit, WiFi 6) - single-core, Bluetooth compiled out
+#
+# Same as configs/esp32c6 without the Bluetooth host. The BLE syscall family
+# and mod_ble are unavailable on this build: components/espm/CMakeLists.txt
+# drops the `bt` dependency when CONFIG_BT_NIMBLE_ENABLED is unset, so the
+# tree links without nimble rather than failing.
+#
+# It exists because BLE costs roughly 300 KB of flash and a sizeable slice of
+# heap. A deployment that only needs WiFi should not pay for a radio stack it
+# never calls.
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+# CONFIG_BT_ENABLED is not set
+CONFIG_LWIP_IPV4_NAPT_PORTMAP=y
+
+# RISC-V: disable PMP W^X split to allow ESPM dynamic ELF loading
+# heap_caps_malloc(MALLOC_CAP_EXEC) requires this - modules fail without it
+CONFIG_ESP_SYSTEM_PMP_IDRAM_SPLIT=n

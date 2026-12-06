@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# ESP32-C6 (RISC-V 32-bit, WiFi 6 + BLE 5) - single-core
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_BT_ENABLED=y
+CONFIG_BT_BLE_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_LWIP_IPV4_NAPT_PORTMAP=y
+
+# RISC-V: disable PMP W^X split to allow ESPM dynamic ELF loading
+# heap_caps_malloc(MALLOC_CAP_EXEC) requires this - modules fail without it
+CONFIG_ESP_SYSTEM_PMP_IDRAM_SPLIT=n
+
+# NimBLE roles. CENTRAL is what the GATT client family needs: without it the
+# gatt syscalls compile but the stack cannot open a connection to a peripheral.
+#
+# PERIPHERAL is off because nothing can use it yet, not because the platform
+# should never be connectable. A BLE honeypot - advertising connectable and
+# serving a GATT profile an attacker can read and write - is a legitimate use
+# of this hardware, and it needs two things: this role, AND server-side ESPM
+# syscalls that do not exist. The ABI has ble_adv_start and the whole client
+# family, but no service or characteristic registration. Turn this on together
+# with that ABI work, not before: on its own it only costs flash and RAM.
+CONFIG_BT_CONTROLLER_ENABLED=y
+CONFIG_BT_NIMBLE_ROLE_CENTRAL=y
+CONFIG_BT_NIMBLE_ROLE_OBSERVER=y
+CONFIG_BT_NIMBLE_ROLE_BROADCASTER=y
+CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=n
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=2

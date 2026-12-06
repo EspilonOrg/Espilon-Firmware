@@ -1,0 +1,21 @@
+## Managed components are pinned to EXACT versions, transitive ones included,
+## and dependencies.lock is tracked next to them (since 2026-11-01).
+##
+## With ranges (^1.4.0, ^2.0.0) two trees at the same commit embedded different
+## libraries - esp32-camera 2.1.6 / esp_modem 1.4.2 in one, 2.1.8 / 1.4.3 in the
+## other - and the CI solved afresh on every tag, so a release could not be
+## traced to the code it shipped, nor a security advisory to a release.
+##
+## esp_jpeg is not used by main directly: it is a dependency of esp32-camera
+## (declared there as ^1.3.1), pinned here so a fresh solve cannot float it.
+## The versions are the ones the bench images were built with.
+##
+## To upgrade one: change it here, rebuild, and commit this file together with
+## the regenerated dependencies.lock.
+dependencies:
+  espressif/esp_modem:
+    version: "==1.4.2"
+  espressif/esp32-camera:
+    version: "==2.1.6"
+  espressif/esp_jpeg:
+    version: "==1.3.2"

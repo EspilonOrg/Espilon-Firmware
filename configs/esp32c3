@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# ESP32-C3 (RISC-V 32-bit, single-core) - WiFi + BLE 5, NimBLE host
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_BT_ENABLED=y
+CONFIG_BT_BLE_ENABLED=y
+# NimBLE, not Bluedroid. On C3 CONFIG_BT_ENABLED alone defaults the host to
+# Bluedroid, and the firmware's BLE integration (mod_ble + the ble syscall
+# family in components/espm) is NimBLE-only: espm/CMakeLists.txt pulls the `bt`
+# dependency and links the stack only when CONFIG_BT_NIMBLE_ENABLED is set.
+# Built the Bluedroid way the BLE path is never referenced, the linker strips
+# the whole stack, and the image ships with no BLE at all (verify_release then
+# rejects it as a -ble variant with no controller markers). This line is what
+# makes "BLE enabled" actually true, the same way configs/esp32c6 does it.
+CONFIG_BT_NIMBLE_ENABLED=y
+# NAPT portmap not available on C3
+
+# W^X memory protection: disable so ESPM modules can execute from the heap.
+# On C3 the exec permission of heap pages is governed by MEMPROT, not by the
+# PMP I/D split used on C6/H2. With MEMPROT on, heap_caps_malloc(MALLOC_CAP_EXEC)
+# hands back non-executable memory and a loaded module faults the moment it is
+# called. This mirrors CONFIG_ESP_SYSTEM_PMP_IDRAM_SPLIT=n in configs/esp32c6.
+CONFIG_ESP_SYSTEM_MEMPROT_FEATURE=n
+
+# NimBLE roles, mirroring configs/esp32c6. CENTRAL is what the GATT client
+# family needs: without it the gatt syscalls compile but the stack cannot open
+# a connection to a peripheral. PERIPHERAL is off because nothing can use it yet
+# (it needs server-side ESPM syscalls that do not exist), not because the C3
+# should never be connectable. Turn it on together with that ABI work.
+CONFIG_BT_CONTROLLER_ENABLED=y
+CONFIG_BT_NIMBLE_ROLE_CENTRAL=y
+CONFIG_BT_NIMBLE_ROLE_OBSERVER=y
+CONFIG_BT_NIMBLE_ROLE_BROADCASTER=y
+CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=n
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=2

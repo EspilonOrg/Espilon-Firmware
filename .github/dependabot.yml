@@ -1,0 +1,25 @@
+# Dependabot proposes a pull request when ESPM (the components/espm submodule)
+# moves, instead of a cross-repository token and a dispatch workflow, and when
+# an action pinned in .github/workflows/ has a newer release.
+#
+# No CI runs on these pull requests: the release workflow runs on a version tag
+# only. Each one carries the "needs-bench" label and is merged only after the
+# bump has been built and run on the bench.
+version: 2
+updates:
+  - package-ecosystem: "gitsubmodule"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore(espm)"
+    labels:
+      - "needs-bench"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "ci(deps)"
+    labels:
+      - "needs-bench"
