@@ -1,0 +1,386 @@
+name: Release Firmware
+
+# ONE tag per version, v<major>.<minor>.<patch>, builds every target of the
+# release matrix and assembles ONE draft release: the six files of each target,
+# the ESPM reference headers, and a SHA256SUMS over all of them. Nothing is
+# published here: the draft is flashed on the bench (same sha256), its body is
+# completed, and it is published by hand.
+#
+# It replaces one tag and one release per chip (v0.2.3-esp32c6, ...): seven
+# pages for a version, a "Latest" that was whichever tag came last, and a push
+# of more than three tags that triggered nothing at all. File names,
+# per-target folders and the manifest are unchanged: copland reads them.
+#
+# workflow_dispatch runs the same build and the same gates on the commit it is
+# started on, and stops short of a release: no tag is read or created, no
+# release is listed or drafted. The assembled files (the 43, SHA256SUMS and the
+# rendered body) are kept as a workflow artifact instead. It exists to try the
+# chain on a test repository without pushing a tag.
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: >-
+          Version label, v<major>.<minor>.<patch>. Empty: v + version.txt.
+          It must agree with version.txt: the application descriptor is built
+          from that file, and verify_release.sh compares the two.
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IDF_VERSION: v5.3.2
+  # sha256:<hex> of espressif/idf:$IDF_VERSION, as `docker buildx imagetools
+  # inspect` prints it. Empty: each build records the digest it ran with in its
+  # job summary. Set: a build whose image has another digest fails before its
+  # files are uploaded.
+  IDF_IMAGE_DIGEST: ""
+
+jobs:
+  meta:
+    name: Tag and version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      num: ${{ steps.meta.outputs.num }}
+    steps:
+      # Actions are pinned by full commit id: a moving tag can change the code
+      # that sees the token without a commit here. The comment names
+      # what the tag resolved to when pinned.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # The tag reaches the shell through env: only, and is checked before
+      # anything uses it: git accepts $( ) in a tag name. version.txt
+      # must agree with it, because verify_release.sh compares the version in
+      # each file name with the application descriptor, built from version.txt.
+      # A dispatch has no tag: its label is the input, or v + version.txt when
+      # the input is empty, and passes the same two checks.
+      - name: Check the tag and version.txt
+        id: meta
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            if [ -n "$INPUT_VERSION" ]; then
+              TAG="$INPUT_VERSION"
+            else
+              TAG="v$(tr -d '[:space:]' < version.txt)"
+            fi
+            echo "Dispatch on $REF_NAME: label $TAG, no release will be drafted."
+          else
+            TAG="$REF_NAME"
+          fi
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::tag '$TAG' is not v<major>.<minor>.<patch>"
+            exit 1
+          fi
+          NUM="${TAG#v}"
+          FILE=$(tr -d '[:space:]' < version.txt)
+          if [ "$FILE" != "$NUM" ]; then
+            echo "::error::version.txt says '$FILE', the tag says '$NUM'. Commit version.txt before tagging."
+            exit 1
+          fi
+          echo "version=$TAG" >> "$GITHUB_OUTPUT"
+          echo "num=$NUM"     >> "$GITHUB_OUTPUT"
+          echo "Release $TAG: version.txt agrees."
+
+  build:
+    name: Build ${{ matrix.target }}
+    needs: meta
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        # target: the name build_release.sh and stage_dist.sh know;
+        # set: the folder stage_dist.sh publishes for it.
+        include:
+          - { target: esp32,         chip: esp32,   set: esp32-noble }
+          - { target: esp32c3,       chip: esp32c3, set: esp32c3-ble }
+          - { target: esp32c3-noble, chip: esp32c3, set: esp32c3-noble }
+          - { target: esp32c6,       chip: esp32c6, set: esp32c6-ble }
+          - { target: esp32c6-noble, chip: esp32c6, set: esp32c6-noble }
+          - { target: esp32s3,       chip: esp32s3, set: esp32s3-ble }
+          - { target: esp32s3-noble, chip: esp32s3, set: esp32s3-noble }
+    env:
+      # "true" or "false", never the key: a step's if: cannot read secrets.
+      HAS_ESPM_DEPLOY_KEY: ${{ secrets.ESPM_DEPLOY_KEY != '' }}
+    steps:
+      # ESPM is public: the default token reads the submodule. persist-credentials:
+      # false keeps it out of .git/config, which the build container and every
+      # component's CMake can read. This is the path whenever the repository
+      # has no ESPM_DEPLOY_KEY secret.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: env.HAS_ESPM_DEPLOY_KEY != 'true'
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      # ESPM is a separate PRIVATE repository (a test repository): the default
+      # token reads this repository only. ESPM_DEPLOY_KEY holds the private half
+      # of a read-only deploy key of the ESPM repository. It cannot go to
+      # checkout's ssh-key: that key would fetch this repository too, which a
+      # deploy key of ESPM does not open. So: this repository with the token,
+      # then the submodule over SSH.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: env.HAS_ESPM_DEPLOY_KEY == 'true'
+        with:
+          submodules: false
+          persist-credentials: false
+
+      # The key lives in RUNNER_TEMP for this step only and is removed on any
+      # exit. It reaches git through GIT_SSH_COMMAND (environment of this step),
+      # never .git/config, and the https URL of .gitmodules is rewritten to SSH
+      # for this command only: the build container sees neither. The host is
+      # checked against GitHub's published keys, not trusted on first use.
+      - name: ESPM submodule over SSH (deploy key)
+        if: env.HAS_ESPM_DEPLOY_KEY == 'true'
+        env:
+          ESPM_DEPLOY_KEY: ${{ secrets.ESPM_DEPLOY_KEY }}
+        run: |
+          d="$RUNNER_TEMP/espm-ssh"
+          trap 'rm -rf "$d"' EXIT
+          mkdir -m 700 "$d"
+          ( umask 077; printf '%s\n' "$ESPM_DEPLOY_KEY" > "$d/key" )
+          cat > "$d/known_hosts" <<'KH'
+          github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+          github.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=
+          KH
+          export GIT_SSH_COMMAND="ssh -i $d/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$d/known_hosts -o StrictHostKeyChecking=yes"
+          git -c url."git@github.com:".insteadOf="https://github.com/" \
+              submodule update --init --recursive
+          git submodule status --recursive
+
+      # dist/ may hold tracked sets. Building into a folder the checkout already
+      # fills let a file-count gate see the repository's files, not this build's.
+      - name: Start from empty build and release folders
+        env:
+          V: ${{ needs.meta.outputs.version }}
+        run: rm -rf "dist/build/$V" "dist/release/$V"
+
+      # A runner holds this repository only: there is no c3po checkout for the
+      # ABI guard to compare with, and the guard refuses rather than pass on
+      # nothing. ESPILON_ABI_GUARD=publish-reference is the explicit, logged
+      # alternative: no comparison here, the canonical headers are published as
+      # espm-<version>-include.tar.gz, and C3PO's CI compares against them.
+      # The container gets no env: from this file, hence the inline variables;
+      # the version in this line was checked by the meta job.
+      - name: Build and stage
+        uses: espressif/esp-idf-ci-action@9d38657f3d789ca759b2b37aaf5ceffbc42c4f0d # v1 (branch head, 2026-11-01)
+        with:
+          esp_idf_version: ${{ env.IDF_VERSION }}
+          target: ${{ matrix.chip }}
+          command: >-
+            ESPILON_IDF_EPHEMERAL=1
+            ESPILON_ABI_GUARD=publish-reference
+            ./scripts/build_release.sh ${{ needs.meta.outputs.version }} ${{ matrix.target }}
+            && ./scripts/stage_dist.sh ${{ needs.meta.outputs.version }}
+
+      # The tag espressif/idf:<version> can be moved upstream; its digest
+      # cannot. The image the action pulled is still in the runner's cache.
+      - name: Record the toolchain image
+        env:
+          IMAGE: espressif/idf:${{ env.IDF_VERSION }}
+          PIN: ${{ env.IDF_IMAGE_DIGEST }}
+        run: |
+          digest=$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE" 2>/dev/null || true)
+          if [ -z "$digest" ]; then
+            if [ -n "$PIN" ]; then
+              echo "::error::$IMAGE is not in the runner cache, its digest cannot be checked against $PIN"
+              exit 1
+            fi
+            echo "::warning::$IMAGE is not in the runner cache, its digest is not recorded"
+            exit 0
+          fi
+          echo "Toolchain image: $digest" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -n "$PIN" ] && [ "${digest#*@}" != "$PIN" ]; then
+            echo "::error::$IMAGE resolved to ${digest#*@}, IDF_IMAGE_DIGEST pins $PIN"
+            exit 1
+          fi
+
+      # Exactly this target's folder, its six files, verified. The reference
+      # archive is kept per target, so that the publish job compares the seven
+      # copies instead of keeping whichever one was downloaded last.
+      - name: One set, six files, verified
+        env:
+          V: ${{ needs.meta.outputs.version }}
+          SET: ${{ matrix.set }}
+          CHIP: ${{ matrix.chip }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          got=$(find "dist/release/$V" -mindepth 1 -maxdepth 1 -printf '%f ' 2>/dev/null || true)
+          if [ "$got" != "$SET " ]; then
+            echo "::error::dist/release/$V holds [$got], expected [$SET]"
+            exit 1
+          fi
+          n=$(find "dist/release/$V/$SET" -mindepth 1 | wc -l)
+          if [ "$n" -ne 6 ]; then
+            echo "::error::$SET holds $n entries, 6 expected (4 images, flash_args, manifest)"
+            ls -la "dist/release/$V/$SET"
+            exit 1
+          fi
+          ./scripts/verify_release.sh "dist/release/$V/$SET" "$CHIP"
+          shopt -s nullglob
+          refs=(dist/build/"$V"/espm-*-include.tar.gz)
+          if [ "${#refs[@]}" -ne 1 ]; then
+            echo "::error::one ESPM reference archive expected, found ${#refs[@]}"
+            exit 1
+          fi
+          mkdir -p out/sets "out/refs/$TARGET"
+          cp -r "dist/release/$V/$SET" out/sets/
+          cp "${refs[0]}" "out/refs/$TARGET/"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-set-${{ matrix.target }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Draft release
+    needs: [meta, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # No submodule and no ORG_UPDATE_TOKEN: this job reads the gitlink of
+      # components/espm, the scripts and the template, nothing else.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: release-set-*
+          path: in
+          merge-multiple: true
+
+      - name: Source commits
+        id: src
+        run: echo "espm_commit=$(git rev-parse HEAD:components/espm)" >> "$GITHUB_OUTPUT"
+
+      # The release checked as a whole: the seven sets and nothing else, each
+      # verified again after transit, one ESPM reference identical across the
+      # seven builds, 43 flat names that do not collide, SHA256SUMS over every
+      # file, and the body rendered from scripts/release_notes_template.md.
+      - name: Assemble, sum and describe the release
+        env:
+          NUM: ${{ needs.meta.outputs.num }}
+          FW_COMMIT: ${{ github.sha }}
+          ESPM_COMMIT: ${{ steps.src.outputs.espm_commit }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          SETS="esp32-noble esp32c3-ble esp32c3-noble esp32c6-ble esp32c6-noble esp32s3-ble esp32s3-noble"
+          got=$(find in/sets -mindepth 1 -maxdepth 1 -printf '%f\n' | sort | tr '\n' ' ')
+          want=$(printf '%s\n' $SETS | sort | tr '\n' ' ')
+          if [ "$got" != "$want" ]; then
+            echo "::error::sets [$got], expected [$want]"
+            exit 1
+          fi
+          for s in $SETS; do ./scripts/verify_release.sh "in/sets/$s"; done
+          mapfile -t refs < <(find in/refs -type f | sort)
+          if [ "${#refs[@]}" -ne 7 ]; then
+            echo "::error::${#refs[@]} ESPM reference archives, 7 expected"
+            exit 1
+          fi
+          REF_NAME=$(basename "${refs[0]}")
+          for r in "${refs[@]}"; do
+            if [ "$(basename "$r")" != "$REF_NAME" ] || ! cmp -s "$r" "${refs[0]}"; then
+              echo "::error::the seven builds did not use the same ESPM headers: $r"
+              exit 1
+            fi
+          done
+          H=$(tar -xzOf "${refs[0]}" include/espm_module.h)
+          ESPM_VERSION=$(grep -oP '#define ESPM_VERSION\s+"\K[0-9]+\.[0-9]+\.[0-9]+(?=")' <<<"$H")
+          ESPM_API=$(grep -oP '#define ESPM_API_VERSION\s+\K[0-9]+' <<<"$H")
+          if [ "$REF_NAME" != "espm-$ESPM_VERSION-include.tar.gz" ]; then
+            echo "::error::$REF_NAME does not name ESPM $ESPM_VERSION"
+            exit 1
+          fi
+          rm -rf pub && mkdir pub
+          for s in $SETS; do cp -- in/sets/"$s"/* pub/; done
+          cp -- "${refs[0]}" "pub/$REF_NAME"
+          n=$(find pub -type f | wc -l)
+          if [ "$n" -ne 43 ]; then
+            echo "::error::$n files to publish, 43 expected (7 x 6, plus the ESPM headers)"
+            exit 1
+          fi
+          ( cd pub && sha256sum -- * ) > SHA256SUMS.tmp
+          mv SHA256SUMS.tmp pub/SHA256SUMS
+          ( cd pub && sha256sum -c --quiet SHA256SUMS )
+          sed -e "s|{VERSION}|$NUM|g" \
+              -e "s|{FW_COMMIT_SHORT}|${FW_COMMIT:0:7}|g" \
+              -e "s|{ESPM_VERSION}|$ESPM_VERSION|g" \
+              -e "s|{ESPM_COMMIT_SHORT}|${ESPM_COMMIT:0:7}|g" \
+              -e "s|{ESPM_API}|$ESPM_API|g" \
+              -e "s|{IDF_VERSION}|$IDF_VERSION|g" \
+              -e "s|{RUN_URL}|$RUN_URL|g" \
+              scripts/release_notes_template.md > release-body.md
+          if grep -qE '\{(VERSION|FW_COMMIT_SHORT|ESPM_VERSION|ESPM_COMMIT_SHORT|ESPM_API|IDF_VERSION|RUN_URL)\}' release-body.md; then
+            echo "::error::the body still holds a field this job should have filled"
+            exit 1
+          fi
+          echo "Fields left to the operator in the draft: $(grep -oE '\{[A-Z_]+\}' release-body.md | sort -u | tr '\n' ' ')"
+
+      # A dispatch ends here: the assembled files are the artifact of the run,
+      # no release is listed or drafted. A tag push skips this step.
+      - name: Keep the assembled files (dispatch only)
+        if: github.event_name == 'workflow_dispatch'
+        run: cp release-body.md pub/release-body.md
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: release-${{ needs.meta.outputs.version }}-dispatch
+          path: pub/
+          if-no-files-found: error
+          retention-days: 7
+
+      # The action below adds files to a release that already carries this
+      # tag, draft or published, replacing assets of the same name. A version
+      # is released once: an existing release stops the job, and a rebuild
+      # needs that release deleted by hand first. The tag was checked by the
+      # meta job.
+      - name: Refuse an existing release for this tag
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.meta.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          if ! ids=$(gh api --paginate "repos/$REPO/releases" --jq ".[] | select(.tag_name == \"$V\") | .id"); then
+            echo "::error::cannot list the releases of $REPO"
+            exit 1
+          fi
+          if [ -n "$ids" ]; then
+            echo "::error::a release for $V already exists (id: $ids). Delete it by hand to rebuild; this workflow never overwrites one."
+            exit 1
+          fi
+
+      # A DRAFT: nobody downloads it until the operator has flashed these exact
+      # files on the bench (same sha256 as SHA256SUMS), filled the remaining
+      # fields of the body, and published it by hand.
+      - name: Create the draft release
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          tag_name: ${{ needs.meta.outputs.version }}
+          name: Espilon Firmware ${{ needs.meta.outputs.num }}
+          draft: true
+          body_path: release-body.md
+          files: pub/*
+          fail_on_unmatched_files: true

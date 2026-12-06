@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Espilon Firmware - Custom Partition Table (OTA dual-app, 4MB flash)
+# Name,     Type, SubType,  Offset,   Size,     Flags
+#
+# nvs enlarged to 32 KB (was 16 KB) to accommodate:
+#   - WiFi/BT NVS internal state (~6 KB)
+#   - espilon-cfg encrypted config (~1 KB)
+#   - espm persist namespace (up to 6 KB per module × 8 modules = ~50 KB)
+# NOTE: app offsets unchanged (ota_0 at 0x20000, ota_1 at 0x200000)
+nvs,        data, nvs,      0x9000,   0x8000,
+otadata,    data, ota,      0x11000,  0x2000,
+phy_init,   data, phy,      0x13000,  0x1000,
+fctry,      data, nvs,      0x14000,  0x6000,
+nvs_key,    data, nvs_keys, 0x1A000,  0x1000,
+ota_0,      app,  ota_0,    0x20000,  0x1E0000,
+ota_1,      app,  ota_1,    0x200000, 0x1E0000,

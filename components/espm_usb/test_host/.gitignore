@@ -1,0 +1,2 @@
+# Work directory of run.sh (.out.<pid>), left behind if a run is interrupted.
+.out.*/

@@ -1,0 +1,18 @@
+## USB-device glue for ESPM (contract: docs/USB.md and the USB device section of ESPM docs/ESPM.md).
+## TinyUSB is pulled in only on the ESP32-S3, the single chip in the fleet with
+## a native USB-OTG controller. Every other target compiles this component down
+## to NO_HARDWARE stubs and needs no USB stack at all.
+##
+## Both versions are EXACT pins (see main/idf_component.yml): the range
+## ">=1.4.0,<2.0.0" let a fresh solve pick whatever was newest that day.
+## tinyusb is a dependency of esp_tinyusb (declared there as >=0.14.2), pinned
+## here for the same reason. "~2" is the registry revision of the package.
+dependencies:
+  espressif/esp_tinyusb:
+    version: "==1.7.6~2"
+    rules:
+      - if: "target == \"esp32s3\""
+  espressif/tinyusb:
+    version: "==0.21.0~2"
+    rules:
+      - if: "target == \"esp32s3\""

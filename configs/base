@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Release build config, shared by every target: scripts/build_release.sh
+# composes base + <target> (+ board). No credentials and no device-specific
+# values: those are provisioned into NVS by copland.
+
+# Compiler. Firmware only: modules are
+# built by c3po outside this image with their own flags, and none of these
+# moves a struct, a syscall slot or a calling convention, so the ESPM ABI is
+# unchanged.
+# -Os: without it IDF's default -Og applied, and release images were debug builds.
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+# A canary in every function with a local array or an address-taken local
+# (-fstack-protector-strong). FreeRTOS' own check only looks at the end of the
+# stack at a context switch; this catches a return address overwritten in the
+# middle of it. Recommended by Espressif in GHSA-ch63-jxm5-vmvf.
+CONFIG_COMPILER_STACK_CHECK_MODE_STRONG=y
+# assert() still aborts, but without the file/line/expression strings.
+CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_SILENT=y
+
+# Crypto
+CONFIG_MBEDTLS_CHACHA20_C=y
+CONFIG_MBEDTLS_POLY1305_C=y
+CONFIG_MBEDTLS_CHACHAPOLY_C=y
+CONFIG_MBEDTLS_HKDF_C=y
+
+# Flash & Partitions
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# LWIP
+CONFIG_LWIP_IPV4_NAPT=y
+CONFIG_LWIP_IP_FORWARD=y
+# One address per DNS cache entry, stated rather than inherited: the
+# dns_lookup() stack overflow of GHSA-ch63-jxm5-vmvf (fixed in IDF 5.3.7, not
+# released) needs more than one, so this value is what keeps it out of reach.
+CONFIG_LWIP_DNS_MAX_HOST_IP=1
+# IPv6 is not used by the firmware. It is turned off to reduce the network
+# surface.
+CONFIG_LWIP_IPV6=n
+
+# ESPM
+# Two thread-local slots, not one. ESP-IDF's pthread hardcodes
+# PTHREAD_TLS_INDEX 0 (components/pthread/pthread_local_storage.c:23) and the
+# ESPM watchdog was using the same slot, because with one slot configured there
+# was no other. The watchdog stores handle+1 there; pthread reads it back as a
+# pointer to its own key list and dereferences it. For watchdog handle 0 that is
+# address 0x1 - which is exactly the MTVAL of the load access fault that killed
+# the board the first time mod_probe ran.
+CONFIG_FREERTOS_THREAD_LOCAL_STORAGE_POINTERS=2
+CONFIG_MOD_ENABLE=y
+CONFIG_ESPM_PERSIST_ENABLE=y
+
+# Module integrity verification. Pinned here on purpose rather than left to the
+# Kconfig default: build_release.sh composes sdkconfig.release-build from this
+# file and then deletes sdkconfig on every build, so anything not stated here
+# is whatever the default happens to be that day. This is the only check
+# standing between a signed module and arbitrary code running on the device,
+# and it is too important to be implicit.
+CONFIG_ESPM_VERIFY_ENABLE=y
+
+# Server authentication, pinned for the same reason. transport.c builds the
+# handshake (server_verify) only when this is set: the server must prove it
+# holds the board's key and answer this connection's own nonce, and each
+# connection gets a key of its own. Without it every connection uses the same
+# key, and nothing checks the server.
+CONFIG_C2_VERIFY_SERVER=y
+
+# OTA: HTTPS only. This file IS the
+# release configuration; plain HTTP lives in configs/profiles/dev-ota-http, a
+# profile scripts/build_release.sh never composes. The firmware guard
+# (components/comm/ota_url.h) refuses any URL that is not https://.
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL=y
+# CONFIG_ESP_HTTPS_OTA_ALLOW_HTTP is not set
+# CONFIG_ESPILON_OTA_ALLOW_HTTP is not set
+
+# OTA rollback: new image boots into a "pending verify" slot. Firmware must
+# explicitly confirm it works (transport.c, on first successful server
+# handshake) or the bootloader reverts to the previous slot on next boot.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+
+# Task watchdog: recover a wedged dispatcher instead of logging forever.
+# The module watchdog watches module task liveness only, not the dispatcher
+# (c3po_task): without this panic, a wedged dispatcher on a single-core target
+# never recovers and the board is lost until it is power-cycled. Module command
+# handlers run on the espm_cmdw worker, which the dispatcher reaps
+# (process.c, CMD_DEADLINE_MS).
+# 60s sits above every legitimate blocking operation we have: the OTA
+# download, and espm_registry_load()'s own 5000ms xTaskNotifyTake.
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=60
+CONFIG_ESP_TASK_WDT_PANIC=y

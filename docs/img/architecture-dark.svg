@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="664" viewBox="0 0 1040 664" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" role="img" aria-label="Architecture of Espilon-Firmware: module signed by the operator, delivered over the encrypted session, verified and run by ESPM">
+<defs><filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#e6edf3" flood-opacity="0.14"/></filter><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9da7b3"/></marker></defs>
+<rect width="1040" height="664" fill="#0d1117"/>
+<rect x="24" y="40" width="624" height="144" rx="12" fill="#0c2d4a" stroke="#3aa9ff" stroke-width="1.5"/>
+<text x="40" y="64" font-size="13" font-weight="600" letter-spacing="1.4" fill="#58b4ff">OPERATOR</text>
+<rect x="824" y="40" width="192" height="336" rx="12" fill="#1d2150" stroke="#8b8ff0" stroke-width="1.5"/>
+<text x="840" y="64" font-size="13" font-weight="600" letter-spacing="1.4" fill="#a5a8ff">CRYPTO</text>
+<rect x="488" y="208" width="264" height="152" rx="12" fill="#3a2a08" stroke="#e0a526" stroke-width="1.5"/>
+<text x="504" y="232" font-size="13" font-weight="600" letter-spacing="1.4" fill="#f0b93a">STORED ON THE BOARD</text>
+<rect x="48" y="88" width="96" height="64" rx="8" fill="#161b22" stroke="#3aa9ff" stroke-width="1.5" filter="url(#sh)"/>
+<text x="96.0" y="125.0" font-size="15" text-anchor="middle" fill="#e6edf3">module.c</text>
+<rect x="224" y="88" width="176" height="64" rx="8" fill="#161b22" stroke="#3aa9ff" stroke-width="1.5" filter="url(#sh)"/>
+<text x="312.0" y="125.0" font-size="15" text-anchor="middle" fill="#e6edf3">sign HMAC-SHA256</text>
+<rect x="440" y="88" width="192" height="64" rx="8" fill="#161b22" stroke="#3aa9ff" stroke-width="1.5" filter="url(#sh)"/>
+<text x="536.0" y="125.0" font-size="15" text-anchor="middle" fill="#e6edf3" font-weight="600">C3PO fleet controller</text>
+<path d="M144,120 L224,120" fill="none" stroke="#9da7b3" stroke-width="1.5" marker-end="url(#ah)"/>
+<path d="M400,120 L440,120" fill="none" stroke="#9da7b3" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="162.1" y="107.5" width="43.9" height="25" rx="11" fill="#1c2128" stroke="#30363d" stroke-width="1"/>
+<text x="184" y="124.5" font-size="13" text-anchor="middle" fill="#9da7b3">gcc</text>
+<rect x="840" y="88" width="160" height="64" rx="8" fill="#161b22" stroke="#8b8ff0" stroke-width="1.5" filter="url(#sh)"/>
+<text x="920.0" y="115.5" font-size="15" text-anchor="middle" fill="#e6edf3">ChaCha20-Poly1305</text>
+<text x="920.0" y="134.5" font-size="15" text-anchor="middle" fill="#e6edf3">session</text>
+<path d="M632,104 L840,104" fill="none" stroke="#9da7b3" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="677.5" y="91.5" width="116.9" height="25" rx="11" fill="#1c2128" stroke="#30363d" stroke-width="1"/>
+<text x="736" y="108.5" font-size="13" text-anchor="middle" fill="#9da7b3">encrypted TCP</text>
+<path d="M840,136 L632,136" fill="none" stroke="#9da7b3" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="692.1" y="123.5" width="87.7" height="25" rx="11" fill="#1c2128" stroke="#30363d" stroke-width="1"/>
+<text x="736" y="140.5" font-size="13" text-anchor="middle" fill="#9da7b3">handshake</text>
+<rect x="864" y="244" width="112" height="48" rx="8" fill="#161b22" stroke="#8b8ff0" stroke-width="1.5" filter="url(#sh)"/>
+<text x="920.0" y="273.0" font-size="15" text-anchor="middle" fill="#e6edf3">HKDF</text>
+<path d="M920,244 L920,152" fill="none" stroke="#9da7b3" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="504" y="236" width="232" height="48" rx="8" fill="#161b22" stroke="#e0a526" stroke-width="1.5" filter="url(#sh)"/>
+<text x="620.0" y="265.0" font-size="15" text-anchor="middle" fill="#e6edf3">master_key (fctry)</text>
+<rect x="504" y="292" width="232" height="56" rx="8" fill="#161b22" stroke="#e0a526" stroke-width="1.5" filter="url(#sh)"/>
+<text x="620.0" y="315.5" font-size="15" text-anchor="middle" fill="#e6edf3">WiFi + server</text>
+<text x="620.0" y="334.5" font-size="15" text-anchor="middle" fill="#e6edf3">(encrypted blobs in NVS)</text>
+<path d="M736,260 L864,260" fill="none" stroke="#9da7b3" stroke-width="1.5" marker-end="url(#ah)"/>
+<path d="M736,320 L800,320 L800,278 L864,278" fill="none" stroke="#9da7b3" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="296" y="392" width="528" height="232" rx="12" fill="#0f2d1c" stroke="#3fb27a" stroke-width="1.5"/>
+<text x="312" y="416" font-size="13" font-weight="600" letter-spacing="1.4" fill="#56d28f">DEVICE</text>
+<rect x="320" y="432" width="224" height="64" rx="8" fill="#161b22" stroke="#3fb27a" stroke-width="1.5" filter="url(#sh)"/>
+<text x="432.0" y="469.0" font-size="15" text-anchor="middle" fill="#e6edf3">ESPM - verify + relocate</text>
+<rect x="608" y="432" width="192" height="64" rx="8" fill="#161b22" stroke="#3fb27a" stroke-width="1.5" filter="url(#sh)"/>
+<text x="704.0" y="459.5" font-size="15" text-anchor="middle" fill="#e6edf3">modules in</text>
+<text x="704.0" y="478.5" font-size="15" text-anchor="middle" fill="#e6edf3">IRAM / PSRAM</text>
+<rect x="608" y="552" width="192" height="48" rx="8" fill="#161b22" stroke="#3fb27a" stroke-width="1.5" filter="url(#sh)"/>
+<text x="704.0" y="581.0" font-size="15" text-anchor="middle" fill="#e6edf3">syscall table (189 fn)</text>
+<path d="M544,464 L608,464" fill="none" stroke="#9da7b3" stroke-width="1.5" marker-end="url(#ah)"/>
+<path d="M456,152 L456,432" fill="none" stroke="#9da7b3" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="372.0" y="363.5" width="168.0" height="25" rx="11" fill="#1c2128" stroke="#30363d" stroke-width="1"/>
+<text x="456" y="380.5" font-size="13" text-anchor="middle" fill="#9da7b3">mod_chunk + mod_load</text>
+<path d="M650,496 L650,552" fill="none" stroke="#9da7b3" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="620.8" y="511.5" width="58.5" height="25" rx="11" fill="#1c2128" stroke="#30363d" stroke-width="1"/>
+<text x="650" y="528.5" font-size="13" text-anchor="middle" fill="#9da7b3">calls</text>
+<path d="M750,552 L750,496" fill="none" stroke="#9da7b3" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="713.5" y="511.5" width="73.1" height="25" rx="11" fill="#1c2128" stroke="#30363d" stroke-width="1"/>
+<text x="750" y="528.5" font-size="13" text-anchor="middle" fill="#9da7b3">results</text>
+<rect x="24" y="636" width="16" height="16" rx="4" fill="#0c2d4a" stroke="#3aa9ff" stroke-width="1.5"/>
+<text x="48" y="649" font-size="13" fill="#9da7b3">operator</text>
+<rect x="132" y="636" width="16" height="16" rx="4" fill="#1d2150" stroke="#8b8ff0" stroke-width="1.5"/>
+<text x="156" y="649" font-size="13" fill="#9da7b3">encrypted session</text>
+<rect x="303" y="636" width="16" height="16" rx="4" fill="#3a2a08" stroke="#e0a526" stroke-width="1.5"/>
+<text x="327" y="649" font-size="13" fill="#9da7b3">flash, secrets</text>
+<rect x="453" y="636" width="16" height="16" rx="4" fill="#0f2d1c" stroke="#3fb27a" stroke-width="1.5"/>
+<text x="477" y="649" font-size="13" fill="#9da7b3">device</text>
+</svg>

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Dev profile: OTA over plain HTTP. NEVER part of a release.
+#
+# Release images accept https:// only: configs/base sets both switches below
+# to n, and
+# scripts/build_release.sh composes base + <chip> (+ board) and nothing else,
+# so this file cannot reach a release by accident.
+#
+# For a local build that must pull an image from a LAN HTTP server:
+#   idf.py -D SDKCONFIG_DEFAULTS="configs/base;configs/<chip>;configs/profiles/dev-ota-http" build
+# copland builds carry the same switch (its cfg.ota_allow_http setting).
+#
+# What it gives up: no TLS and no signed apps, so anything on the path can
+# substitute the image it serves, and the device runs it.
+CONFIG_ESP_HTTPS_OTA_ALLOW_HTTP=y
+CONFIG_ESPILON_OTA_ALLOW_HTTP=y
