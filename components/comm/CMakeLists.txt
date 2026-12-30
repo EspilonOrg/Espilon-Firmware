@@ -14,12 +14,10 @@ idf_component_register(
         "ota.c"
         "nvs_config.c"
     INCLUDE_DIRS "include"
-    # wifi_raw_tx.o defines a strong ieee80211_raw_frame_sanity_check that must
-    # override the (weakened) one in libnet80211. Our object provides only that
-    # symbol, and the weak library copy already satisfies the reference, so the
-    # linker never extracts our object from libcomm.a on its own. WHOLE_ARCHIVE
-    # forces every comm object into the image, our strong definition included,
-    # and strong-over-weak resolves the rest. See wifi_raw_tx.c.
+    # wifi_raw_tx.o wraps ieee80211_raw_frame_sanity_check via --wrap so that
+    # all calls to the library symbol are redirected to our __wrap_ version.
+    # This replaced the previous strong-over-weak approach which broke in
+    # IDF 5.5 where libnet80211 no longer declares the symbol as weak.
     WHOLE_ARCHIVE
     REQUIRES
         nanopb
@@ -37,4 +35,8 @@ idf_component_register(
         freertos
         espm
         espressif__esp_modem
+)
+
+target_link_options(${COMPONENT_LIB} INTERFACE
+    "-Wl,--wrap=ieee80211_raw_frame_sanity_check"
 )

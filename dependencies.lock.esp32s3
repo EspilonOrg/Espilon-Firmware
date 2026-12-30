@@ -66,7 +66,7 @@ dependencies:
   idf:
     source:
       type: idf
-    version: 5.3.2
+    version: 5.5.6
 direct_dependencies:
 - espressif/esp32-camera
 - espressif/esp_jpeg
@@ -74,6 +74,6 @@ direct_dependencies:
 - espressif/esp_tinyusb
 - espressif/tinyusb
 - idf
-manifest_hash: f41d85c4d2b45bfb004996cb1bbf7ddf5eebbe4591875d55108646ab939d1bba
+manifest_hash: 4d9f236e7fd53492a6bce79ea012c7593d33630cab157ddf5e0475d518949311
 target: esp32s3
 version: 2.0.0

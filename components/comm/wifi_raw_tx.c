@@ -25,7 +25,7 @@
  * The signature is always int ieee80211_raw_frame_sanity_check(const void *frame, ...).
  * Returning 0 means OK; non-zero would be an error. We always return OK.
  */
-int ieee80211_raw_frame_sanity_check(const void *frame, size_t len, int type) {
+int __wrap_ieee80211_raw_frame_sanity_check(const void *frame, size_t len, int type) {
 	(void)frame; (void)len; (void)type;
 	return 0;  /* approve all frames */
 }
